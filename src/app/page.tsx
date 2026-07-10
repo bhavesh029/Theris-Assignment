@@ -7,14 +7,13 @@ import {
   MicOff,
   Brain,
   Activity,
-  Sparkles,
   AlertTriangle,
   Trash2,
   ChevronDown,
-  Zap,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { useAudioCopilot } from "@/hooks/useAudioCopilot";
-import { useCopilotTriggers, type Suggestion } from "@/hooks/useCopilotTriggers";
 import { getActivePatient, patients, type PatientProfile } from "@/lib/mockData";
 
 /* ─────────────────────── Main Page ─────────────────────── */
@@ -28,15 +27,15 @@ export default function Home() {
   const {
     startListening,
     stopListening,
+    enableSpeakerCapture,
+    disableSpeakerCapture,
+    isSpeakerCaptureActive,
     currentTranscript,
     finalTranscripts,
     clearTranscripts,
     status,
     errorMessage,
   } = useAudioCopilot();
-
-  const { suggestions, isProcessing, triggerManually, clearSuggestions } =
-    useCopilotTriggers(finalTranscripts, selectedPatient);
 
   const isListening = status === "connected";
   const isConnecting = status === "connecting";
@@ -187,7 +186,6 @@ export default function Home() {
                   id="clear-transcripts"
                   onClick={() => {
                     clearTranscripts();
-                    clearSuggestions();
                   }}
                   className="flex items-center gap-1 px-2 py-1 rounded text-xs transition-opacity cursor-pointer"
                   style={{ color: "var(--text-muted)", opacity: 0.7 }}
@@ -217,20 +215,16 @@ export default function Home() {
             isConnecting={isConnecting}
             errorMessage={errorMessage}
             onToggle={handleToggleSession}
-            onTriggerManually={triggerManually}
-            isProcessing={isProcessing}
             transcriptCount={finalTranscripts.length}
+            isSpeakerCaptureActive={isSpeakerCaptureActive}
+            onToggleSpeaker={isSpeakerCaptureActive ? disableSpeakerCapture : enableSpeakerCapture}
           />
         </main>
 
-        {/* Right: Copilot Sidebar */}
-        <CopilotSidebar
-          suggestions={suggestions}
-          isProcessing={isProcessing}
+        {/* Right: Patient Info Sidebar */}
+        <PatientSidebar
           isListening={isListening}
           patient={selectedPatient}
-          onTriggerManually={triggerManually}
-          onClearSuggestions={clearSuggestions}
         />
       </div>
     </div>
@@ -323,17 +317,17 @@ function ControlBar({
   isConnecting,
   errorMessage,
   onToggle,
-  onTriggerManually,
-  isProcessing,
   transcriptCount,
+  isSpeakerCaptureActive,
+  onToggleSpeaker,
 }: {
   isListening: boolean;
   isConnecting: boolean;
   errorMessage: string | null;
   onToggle: () => void;
-  onTriggerManually: () => void;
-  isProcessing: boolean;
   transcriptCount: number;
+  isSpeakerCaptureActive: boolean;
+  onToggleSpeaker: () => void;
 }) {
   return (
     <div
@@ -373,22 +367,24 @@ function ControlBar({
           )}
         </button>
 
-        {/* Manual trigger */}
-        {isListening && transcriptCount > 0 && (
+        {/* Speaker capture toggle */}
+        {isListening && (
           <button
-            id="manual-trigger"
-            onClick={onTriggerManually}
-            disabled={isProcessing}
+            id="speaker-toggle"
+            onClick={onToggleSpeaker}
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer animate-fade-in-up"
             style={{
-              background: "var(--accent-soft)",
-              color: "var(--accent)",
-              border: "1px solid rgba(99,102,241,0.2)",
-              opacity: isProcessing ? 0.5 : 1,
+              background: isSpeakerCaptureActive ? "var(--success-soft)" : "var(--surface-raised)",
+              color: isSpeakerCaptureActive ? "var(--success)" : "var(--text-secondary)",
+              border: isSpeakerCaptureActive ? "1px solid rgba(34,197,94,0.3)" : "1px solid var(--border)",
             }}
+            title={isSpeakerCaptureActive ? "Disable speaker audio capture" : "Capture speaker/earphone audio (patient voice)"}
           >
-            <Zap className="w-3.5 h-3.5" />
-            Get Observation
+            {isSpeakerCaptureActive ? (
+              <><Volume2 className="w-3.5 h-3.5" /> Speaker On</>
+            ) : (
+              <><VolumeX className="w-3.5 h-3.5" /> Speaker Off</>
+            )}
           </button>
         )}
       </div>
@@ -409,22 +405,14 @@ function ControlBar({
   );
 }
 
-/* ─────────────────────── Copilot Sidebar ─────────────────────── */
+/* ─────────────────────── Patient Sidebar ─────────────────────── */
 
-function CopilotSidebar({
-  suggestions,
-  isProcessing,
+function PatientSidebar({
   isListening,
   patient,
-  onTriggerManually,
-  onClearSuggestions,
 }: {
-  suggestions: Suggestion[];
-  isProcessing: boolean;
   isListening: boolean;
   patient: PatientProfile;
-  onTriggerManually: () => void;
-  onClearSuggestions: () => void;
 }) {
   return (
     <aside
@@ -438,40 +426,18 @@ function CopilotSidebar({
       >
         <div className="flex items-center gap-2">
           <div className="relative">
-            <Sparkles className="w-4 h-4" style={{ color: "var(--accent)" }} />
-            {(isProcessing || isListening) && (
+            <Brain className="w-4 h-4" style={{ color: "var(--accent)" }} />
+            {isListening && (
               <span
                 className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full animate-pulse-ring"
-                style={{ background: isProcessing ? "var(--accent)" : "var(--success)" }}
+                style={{ background: "var(--success)" }}
               />
             )}
           </div>
           <span className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-            Copilot
+            Patient Info
           </span>
-          {isProcessing && (
-            <span className="text-xs px-2 py-0.5 rounded-full" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
-              Thinking…
-            </span>
-          )}
         </div>
-
-        {suggestions.length > 0 && (
-          <button
-            id="clear-suggestions"
-            onClick={onClearSuggestions}
-            className="text-xs cursor-pointer transition-opacity"
-            style={{ color: "var(--text-muted)", opacity: 0.7 }}
-            onMouseEnter={(e) => {
-              (e.target as HTMLElement).style.opacity = "1";
-            }}
-            onMouseLeave={(e) => {
-              (e.target as HTMLElement).style.opacity = "0.7";
-            }}
-          >
-            Clear all
-          </button>
-        )}
       </div>
 
       {/* Patient summary card */}
@@ -500,114 +466,26 @@ function CopilotSidebar({
         </div>
       </div>
 
-      {/* Suggestion cards */}
-      <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-3 mt-2">
-        {suggestions.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-center px-6">
+      {/* Recent session notes */}
+      <div className="flex-1 overflow-y-auto px-4 pb-4 mt-2">
+        <p className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: "var(--text-muted)" }}>
+          Recent Session Notes
+        </p>
+        <div className="space-y-3">
+          {patient.recentSessionNotes.map((note, idx) => (
             <div
-              className="w-14 h-14 rounded-2xl flex items-center justify-center mb-3"
-              style={{ background: "var(--surface-overlay)" }}
+              key={idx}
+              className="glass-card-raised p-3 animate-fade-in-up"
+              style={{ animationDelay: `${idx * 60}ms` }}
             >
-              <Brain className="w-6 h-6" style={{ color: "var(--text-muted)" }} />
+              <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                {note}
+              </p>
             </div>
-            <p className="text-sm font-medium mb-1" style={{ color: "var(--text-muted)" }}>
-              No observations yet
-            </p>
-            <p className="text-xs leading-relaxed" style={{ color: "var(--text-muted)", opacity: 0.6 }}>
-              Observations will appear here when trigger phrases are detected in the session, or when you request one manually.
-            </p>
-            {isListening && (
-              <button
-                onClick={onTriggerManually}
-                className="mt-4 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer"
-                style={{
-                  background: "var(--accent-soft)",
-                  color: "var(--accent)",
-                  border: "1px solid rgba(99,102,241,0.2)",
-                }}
-              >
-                <Zap className="w-3 h-3" />
-                Request Observation
-              </button>
-            )}
-          </div>
-        ) : (
-          suggestions.map((suggestion, idx) => (
-            <SuggestionCard key={suggestion.id} suggestion={suggestion} index={idx} />
-          ))
-        )}
+          ))}
+        </div>
       </div>
     </aside>
   );
 }
 
-/* ─────────────────────── Suggestion Card ─────────────────────── */
-
-function SuggestionCard({
-  suggestion,
-  index,
-}: {
-  suggestion: Suggestion;
-  index: number;
-}) {
-  const isRisk = suggestion.content.includes("RISK FLAG") || suggestion.content.includes("⚠️");
-
-  return (
-    <div
-      className="glass-card-raised p-4 animate-fade-in-up"
-      style={{
-        animationDelay: `${index * 60}ms`,
-        borderColor: isRisk ? "rgba(239,68,68,0.3)" : undefined,
-        boxShadow: isRisk ? "0 0 20px rgba(239,68,68,0.08)" : undefined,
-      }}
-    >
-      {/* Card header */}
-      <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-1.5">
-          {isRisk ? (
-            <AlertTriangle className="w-3.5 h-3.5" style={{ color: "var(--danger)" }} />
-          ) : (
-            <Sparkles className="w-3.5 h-3.5" style={{ color: "var(--accent)" }} />
-          )}
-          <span
-            className="text-[10px] font-semibold uppercase tracking-wider"
-            style={{ color: isRisk ? "var(--danger)" : "var(--accent)" }}
-          >
-            {isRisk ? "Risk Flag" : "Observation"}
-          </span>
-        </div>
-        <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>
-          {suggestion.timestamp.toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-          })}
-        </span>
-      </div>
-
-      {/* Card body */}
-      {suggestion.isStreaming && !suggestion.content ? (
-        <div className="space-y-2">
-          <div className="h-3 rounded-full animate-shimmer" />
-          <div className="h-3 w-3/4 rounded-full animate-shimmer" />
-        </div>
-      ) : (
-        <p
-          className="text-sm leading-relaxed"
-          style={{ color: "var(--text-primary)" }}
-        >
-          {suggestion.content}
-          {suggestion.isStreaming && (
-            <span className="inline-block w-1.5 h-4 ml-0.5 rounded-sm animate-pulse" style={{ background: "var(--accent)" }} />
-          )}
-        </p>
-      )}
-
-      {/* Trigger phrase */}
-      <div className="mt-2 pt-2" style={{ borderTop: "1px solid var(--border-subtle)" }}>
-        <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>
-          Triggered by: &ldquo;{suggestion.triggerPhrase}&rdquo;
-        </span>
-      </div>
-    </div>
-  );
-}
